@@ -434,6 +434,19 @@ function AffinityEditor(props: { blade: Blade; isIra: boolean; refresh: () => vo
     { ai: blade.keyAchievement, label: '关键牵绊', name: '阶段解锁' },
   ];
 
+  const cellNum = (value: number, max: number, onChange: (v: number) => void) => (
+    <input
+      type="number"
+      min={0}
+      max={max}
+      value={value}
+      onChange={(e) => {
+        const n = Number(e.target.value);
+        if (Number.isFinite(n)) onChange(Math.max(0, Math.min(max, Math.trunc(n))));
+      }}
+    />
+  );
+
   const renderNode = (g: { ai: AchieveInfo; label: string; name: string }, idx: number) => {
     const stages = findNodeStages(g.name);
     return (
@@ -442,43 +455,60 @@ function AffinityEditor(props: { blade: Blade; isIra: boolean; refresh: () => vo
           <NumField label="节点 ID" value={g.ai.id} max={0xffff} onChange={(v) => ((g.ai.id = v), refresh())} />
           <NumField label="倾向" value={g.ai.alignment} max={0xffff} onChange={(v) => ((g.ai.alignment = v), refresh())} />
         </div>
-        <div className="affinity-stage-list">
-          {g.ai.achieveQuests.map((q, i) => {
-            const stageNo = q.row || i + 1;
-            const stage = stages?.[String(stageNo)];
-            return (
-              <div className="affinity-stage" key={i}>
-                <div className="affinity-stage-head">
-                  <span className="affinity-stage-no">阶段 {stageNo}</span>
-                  <strong>{g.name}</strong>
-                </div>
-                <div className="affinity-stage-desc">
-                  {stage ? (
-                    <>
-                      <div>{stage.effect || '—'}</div>
-                      {stage.condition && <div className="muted">条件：{stage.condition}</div>}
-                    </>
-                  ) : (
-                    <span className="muted">
-                      {g.name === '阶段解锁' && stageNo === 1 ? '初始解锁' : '（暂无描述数据）'}
-                    </span>
-                  )}
-                </div>
-                <div className="row affinity-stage-fields">
-                  <NumField label="进度" value={q.count} onChange={(v) => ((q.count = v), refresh())} />
-                  <NumField label="最大进度" value={q.maxCount} onChange={(v) => ((q.maxCount = v), refresh())} />
-                  <NumField label="任务 ID" value={q.questID} max={0xffff} onChange={(v) => ((q.questID = v), refresh())} />
-                  <NumField label="统计 ID" value={q.statsID} max={0xffff} onChange={(v) => ((q.statsID = v), refresh())} />
-                  <NumField label="任务类型" value={q.taskType} max={0xffff} onChange={(v) => ((q.taskType = v), refresh())} />
-                  <NumField label="列" value={q.column} max={0xffff} onChange={(v) => ((q.column = v), refresh())} />
-                  <NumField label="行" value={q.row} max={0xffff} onChange={(v) => ((q.row = v), refresh())} />
-                  <NumField label="异刃 ID" value={q.bladeID} max={0xffff} onChange={(v) => ((q.bladeID = v), refresh())} />
-                  <NumField label="成就 ID" value={q.achievementID} max={0xffff} onChange={(v) => ((q.achievementID = v), refresh())} />
-                  <NumField label="倾向" value={q.alignment} max={0xffff} onChange={(v) => ((q.alignment = v), refresh())} />
-                </div>
-              </div>
-            );
-          })}
+        <div className="table-wrap affinity-wrap">
+          <table className="data-table affinity-table">
+            <thead>
+              <tr>
+                <th>阶段</th>
+                <th>名称</th>
+                <th>描述（效果 / 获得条件）</th>
+                <th>进度</th>
+                <th>最大进度</th>
+                <th>任务 ID</th>
+                <th>统计 ID</th>
+                <th>任务类型</th>
+                <th>列</th>
+                <th>行</th>
+                <th>异刃 ID</th>
+                <th>成就 ID</th>
+                <th>倾向</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.ai.achieveQuests.map((q, i) => {
+                const stageNo = q.row || i + 1;
+                const stage = stages?.[String(stageNo)];
+                return (
+                  <tr key={i}>
+                    <td className="mono">{stageNo}</td>
+                    <td className="affinity-name">{g.name}</td>
+                    <td className="affinity-desc">
+                      {stage ? (
+                        <>
+                          <div>{stage.effect || '—'}</div>
+                          {stage.condition && <div className="muted">条件：{stage.condition}</div>}
+                        </>
+                      ) : (
+                        <span className="muted">
+                          {g.name === '阶段解锁' && stageNo === 1 ? '初始解锁' : '（暂无描述数据）'}
+                        </span>
+                      )}
+                    </td>
+                    <td>{cellNum(q.count, 0xffffffff, (v) => ((q.count = v), refresh()))}</td>
+                    <td>{cellNum(q.maxCount, 0xffffffff, (v) => ((q.maxCount = v), refresh()))}</td>
+                    <td>{cellNum(q.questID, 0xffff, (v) => ((q.questID = v), refresh()))}</td>
+                    <td>{cellNum(q.statsID, 0xffff, (v) => ((q.statsID = v), refresh()))}</td>
+                    <td>{cellNum(q.taskType, 0xffff, (v) => ((q.taskType = v), refresh()))}</td>
+                    <td>{cellNum(q.column, 0xffff, (v) => ((q.column = v), refresh()))}</td>
+                    <td>{cellNum(q.row, 0xffff, (v) => ((q.row = v), refresh()))}</td>
+                    <td>{cellNum(q.bladeID, 0xffff, (v) => ((q.bladeID = v), refresh()))}</td>
+                    <td>{cellNum(q.achievementID, 0xffff, (v) => ((q.achievementID = v), refresh()))}</td>
+                    <td>{cellNum(q.alignment, 0xffff, (v) => ((q.alignment = v), refresh()))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </Group>
     );
