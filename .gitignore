@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-fixtures/
+*.tsbuildinfo
+.DS_Store
+xb - */
+xb - *.zip
+!apps/editor/public/templates/

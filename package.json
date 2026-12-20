@@ -1,0 +1,31 @@
+{
+  "name": "xc2-save-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Web port of XC2SaveNETThingy - Xenoblade Chronicles 2 save editor",
+  "type": "module",
+  "workspaces": [
+    "core",
+    "apps/*"
+  ],
+  "scripts": {
+    "gen-data": "node tools/gen-data.mjs",
+    "import-cn": "node tools/import-cn-from-mirror.mjs && node tools/import-cn-from-bdat.mjs",
+    "import-cn:mirror": "node tools/import-cn-from-mirror.mjs",
+    "import-cn:bdat": "node tools/import-cn-from-bdat.mjs",
+    "fixtures": "tsx tools/make-fixtures.ts",
+    "test": "vitest run --root core",
+    "e2e": "tsx tools/make-fixtures.ts && tsx tools/e2e.ts",
+    "test:all": "npm test && npm run build && npm run e2e",
+    "build:core": "tsc -p core/tsconfig.json",
+    "dev": "npm run dev -w @xc2/editor",
+    "build": "npm run build -w @xc2/editor",
+    "preview": "npm run preview -w @xc2/editor"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.0"
+  }
+}
