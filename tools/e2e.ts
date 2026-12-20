@@ -126,6 +126,10 @@ try {
   await options.nth(1).click();
   check('item name dropdown selection updates ID', (await firstRow.locator('td').nth(0).locator('input').inputValue()) !== '1');
   check('item name dropdown closes after selection', !(await menu.isVisible()));
+  await page.locator('.content .subtabs .subtab', { hasText: /^饰品$/ }).first().click();
+  const accRows = await page.locator('.content table.data-table tbody tr').count();
+  check('item tabs only show current item type', accRows === 0, `${accRows} rows in accessories tab`);
+  await page.locator('.content .subtabs .subtab', { hasText: /^核心晶片$/ }).first().click();
 
   // Blades tab
   await page.locator('nav.tabs > button.tab', { hasText: '异刃' }).first().click();

@@ -45,6 +45,27 @@ const BOX_LABELS: Record<string, string> = {
 };
 const boxLabel = (key: string, fallback: string) => BOX_LABELS[key] ?? fallback;
 
+const BOX_ITEM_TYPE: Record<string, number | undefined> = {
+  coreChipBox: 1,
+  accessoryBox: 2,
+  auxCoreBox: 3,
+  cylinderBox: 5,
+  keyItemBox: 6,
+  infoItemBox: 14,
+  eventBox: undefined,
+  collectibleBox: 7,
+  treasureBox: 8,
+  unrefinedAuxCoreBox: 9,
+  pouchItemBox: 10,
+  coreCrystalBox: 11,
+  boosterBox: 12,
+  poppiRoleCPUBox: 16,
+  poppiElementCoreBox: 17,
+  poppiSpecialsEnhancingRAMBox: 18,
+  poppiArtsCardBox: 19,
+  poppiSkillRAMBox: 20,
+};
+
 const PAGE_SIZE = 100;
 
 const ITEM_TYPES = XC2Data.ItemTypes();
@@ -75,25 +96,34 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
   const [sortDesc, setSortDesc] = useState(false);
   const [addId, setAddId] = useState(0);
   const [addQty, setAddQty] = useState(1);
+  const [showEmpty, setShowEmpty] = useState(false);
 
   const layout = ItemBox.LAYOUT.find((l) => l.key === boxKey)!;
   const items = box.getBox(boxKey);
   const options = BOX_SOURCE[boxKey]();
   const optionMap = new Map(options.map((o) => [o.id, o.name]));
+  const expectedType = BOX_ITEM_TYPE[boxKey];
+  const usedCount = items.filter((it) => !it.isEmptyItem()).length;
 
   const boxName = (id: number) => optionMap.get(id) ?? itemName(id);
+  const currentTypeItems = items
+    .map((it, idx) => ({ it, idx }))
+    .filter(({ it }) => {
+      if (it.isEmptyItem()) return showEmpty;
+      // Only show items belonging to this box's item type (by Type field or by the box's ID list)
+      if (expectedType == null) return true;
+      return it.type === expectedType || optionMap.has(it.id);
+    });
   const filtered = search.trim()
-    ? items
-        .map((it, idx) => ({ it, idx }))
-        .filter(({ it }) => {
-          const q = search.trim().toLowerCase();
-          return (
-            String(it.id).includes(q) ||
-            boxName(it.id).toLowerCase().includes(q) ||
-            String(it.serial).includes(q)
-          );
-        })
-    : items.map((it, idx) => ({ it, idx }));
+    ? currentTypeItems.filter(({ it }) => {
+        const q = search.trim().toLowerCase();
+        return (
+          String(it.id).includes(q) ||
+          boxName(it.id).toLowerCase().includes(q) ||
+          String(it.serial).includes(q)
+        );
+      })
+    : currentTypeItems;
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -133,7 +163,7 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
     const it = new Item();
     it.id = addId;
     it.qty = Math.max(0, Math.min(1023, addQty));
-    it.type = 1;
+    it.type = expectedType ?? 1;
     it.serial = (Math.max(0, ...box.serials) + 1) & 0x3ffffff;
     items[slot] = it;
     box.serials[layoutIndex(boxKey)] = it.serial;
@@ -180,6 +210,17 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
                 setPage(0);
               }}
             />
+            <label className="check inline">
+              <input
+                type="checkbox"
+                checked={showEmpty}
+                onChange={(e) => {
+                  setShowEmpty(e.target.checked);
+                  setPage(0);
+                }}
+              />
+              <span>显示空槽位</span>
+            </label>
             <span className="spacer" />
             <div className="toolbar-select">
               <SearchSelect
@@ -202,7 +243,8 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
             <button onClick={maxAllQty}>全部拉满数量</button>
           </div>
           <Info>
-            {boxLabel(layout.key, layout.label)}：共 {items.length} 个槽位，已使用 {items.filter((i) => !i.isEmptyItem()).length} 个。点击列标题排序；空槽位始终排在最后。
+            {boxLabel(layout.key, layout.label)}：当前类型道具 {usedCount} 个 / 共 {items.length} 个槽位
+            {showEmpty ? '（已显示空槽位）' : '（仅显示当前类型道具，隐藏空槽位）'}。点击列标题排序；空槽位始终排在最后。
           </Info>
           <div className="table-wrap">
             <table className="data-table">
@@ -228,6 +270,7 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
                     item={it}
                     options={options}
                     optionMap={optionMap}
+                    expectedType={expectedType}
                     fallbackName={itemName}
                     onChange={refresh}
                   />
@@ -260,10 +303,11 @@ function ItemRow(props: {
   item: Item;
   options: { id: number; name: string }[];
   optionMap: Map<number, string>;
+  expectedType: number | undefined;
   fallbackName: (id: number) => string;
   onChange: () => void;
 }) {
-  const { item: it, options, optionMap, fallbackName, onChange } = props;
+  const { item: it, options, optionMap, expectedType, fallbackName, onChange } = props;
   const empty = it.isEmptyItem();
   const typeName = ITEM_TYPES.find((t) => t.id === it.type)?.name ?? '';
   const name = it.id === 0 ? optionMap.get(0) || fallbackName(0) || '（无）' : optionMap.get(it.id) ?? `（${fallbackName(it.id) || '未知'}）`;
@@ -286,7 +330,12 @@ function ItemRow(props: {
         <SearchSelect
           value={it.id}
           options={options.length ? options : [{ id: 0, name: '（无）' }]}
-          onChange={(id) => set(() => (it.id = id))}
+          onChange={(id) =>
+            set(() => {
+              it.id = id;
+              if (id !== 0 && expectedType != null) it.type = expectedType;
+            })
+          }
           placeholder="搜索道具名称…"
         />
       </td>
