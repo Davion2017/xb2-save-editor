@@ -55,6 +55,7 @@ npm run preview    # 预览生产构建
   - 1.5.0+ 与伊拉扩展数据、未知原始字段
 - **异刃**：
   - 主要、必杀技、战技、技能、Poppiswap、牵绊圆环、资源数据、其他、未知
+  - 牵绊圆环显示节点名称、效果描述和获得条件，原始 ID 字段仍可编辑
   - 稀有度按 `xenoblade2-mirror`「异刃」页面分类标注：`（史诗）`、`（稀有）`、`（扩展票）`、`（伊拉）`、`（NS2）`、`（普通）`
   - 支持读取存档内 UTF-8 异刃名（伊拉剧情异刃可正确显示）
 - **道具**：
@@ -88,6 +89,7 @@ npm run preview    # 预览生产构建
 └─ tools/
    ├─ gen-data.mjs          # XC2Data.db -> tables.json
    ├─ import-cn-*.mjs       # 中文数据导入
+   ├─ gen-affinity.mjs      # 从镜像生成牵绊圆环名称/描述数据
    ├─ make-fixtures.ts      # 生成测试用合成存档
    ├─ verify-real.ts        # 真实存档逐字节往返校验
    └─ e2e.ts                # 无头浏览器端到端测试（Playwright）

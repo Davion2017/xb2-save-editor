@@ -1,4 +1,15 @@
 import rawTables from './tables.json';
+import rawAffinity from './affinity.json';
+
+export interface AffinityStage {
+  effect: string;
+  condition: string;
+}
+export interface AffinityData {
+  blades: Record<string, Record<string, Record<string, AffinityStage>>>;
+  nodes: Record<string, Record<string, AffinityStage>>;
+}
+export const AFFINITY_DATA = rawAffinity as unknown as AffinityData;
 
 export type LANG = 'EN' | 'CN';
 

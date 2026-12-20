@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { XC2Save, XC2Data, Blade, BladeArt, BladeSkill, AchieveInfo, PoppiSwapData, getItem } from '@xc2/core';
+import { XC2Save, XC2SaveIra, XC2Data, AFFINITY_DATA, Blade, BladeArt, BladeSkill, AchieveInfo, PoppiSwapData, getItem } from '@xc2/core';
 import { Group, NumField, Check, SelectField, ByteArrayField, SectionTitle, Info } from '../fields';
 
 const ELEMENTS = XC2Data.Elements();
@@ -23,6 +23,12 @@ const POPPI_ELEMENT = XC2Data.GetPoppiElementCores();
 const POPPI_RAM = XC2Data.GetPoppiSkillRAM();
 const POPPI_ARTS = XC2Data.GetPoppiArtsCards();
 const POPPI_SPECIALS_RAM = XC2Data.GetPoppiSpecialsEnhancingRAM();
+const stripIdSuffix = (s: string) => s.replace(/\s*\[\d+\]$/, '');
+const SPECIAL_NAME_BY_ID = new Map(BLADE_SPECIALS.map((x) => [x.id, stripIdSuffix(x.name)]));
+const SKILL_NAME_BY_ID = new Map(BLADE_SKILLS.map((x) => [x.id, stripIdSuffix(x.name)]));
+const FIELD_SKILL_NAME_BY_ID = new Map(BLADE_FIELD_SKILLS.map((x) => [x.id, stripIdSuffix(x.name)]));
+const normalizeNodeName = (s: string) => s.replace(/[・·•‧]/g, '·').replace(/\s+/g, '');
+
 
 export function bladeName(b: Blade): string {
   if (b.commonNameId > 0) {
@@ -171,7 +177,7 @@ export function BladesTab(props: { save: XC2Save; refresh: () => void }) {
       {sub === 'arts' && <BladeArtsEditor blade={blade} which="arts" refresh={refresh} />}
       {sub === 'skills' && <BladeSkillsEditor blade={blade} refresh={refresh} />}
       {sub === 'poppiswap' && <PoppiswapEditor blade={blade} refresh={refresh} />}
-      {sub === 'affinity' && <AffinityEditor blade={blade} refresh={refresh} />}
+      {sub === 'affinity' && <AffinityEditor blade={blade} isIra={save instanceof XC2SaveIra} refresh={refresh} />}
       {sub === 'resource' && <ResourceEditor blade={blade} refresh={refresh} />}
       {sub === 'other' && <BladeOther blade={blade} refresh={refresh} />}
       {sub === 'unknown' && <BladeUnknown blade={blade} refresh={refresh} />}
@@ -390,40 +396,130 @@ function PoppiswapEditor(props: { blade: Blade; refresh: () => void }) {
   );
 }
 
-function AffinityEditor(props: { blade: Blade; refresh: () => void }) {
-  const { blade, refresh } = props;
-  const infoGroup = (ai: AchieveInfo, title: string) => (
-    <Group title={title}>
-      <NumField label="ID" value={ai.id} max={0xffff} onChange={(v) => ((ai.id = v), refresh())} />
-      <NumField label="倾向" value={ai.alignment} max={0xffff} onChange={(v) => ((ai.alignment = v), refresh())} />
-      {ai.achieveQuests.map((q, i) => (
-        <div className="skill-row" key={i}>
-          <NumField label={`Q${i + 1} 任务 ID`} value={q.questID} max={0xffff} onChange={(v) => ((q.questID = v), refresh())} />
-          <NumField label="进度" value={q.count} onChange={(v) => ((q.count = v), refresh())} />
-          <NumField label="最大进度" value={q.maxCount} onChange={(v) => ((q.maxCount = v), refresh())} />
-          <NumField label="统计 ID" value={q.statsID} max={0xffff} onChange={(v) => ((q.statsID = v), refresh())} />
-          <NumField label="任务类型" value={q.taskType} max={0xffff} onChange={(v) => ((q.taskType = v), refresh())} />
-          <NumField label="列" value={q.column} max={0xffff} onChange={(v) => ((q.column = v), refresh())} />
-          <NumField label="行" value={q.row} max={0xffff} onChange={(v) => ((q.row = v), refresh())} />
-          <NumField label="异刃 ID" value={q.bladeID} max={0xffff} onChange={(v) => ((q.bladeID = v), refresh())} />
-          <NumField label="成就 ID" value={q.achievementID} max={0xffff} onChange={(v) => ((q.achievementID = v), refresh())} />
-          <NumField label="倾向" value={q.alignment} max={0xffff} onChange={(v) => ((q.alignment = v), refresh())} />
-        </div>
-      ))}
-    </Group>
+function AffinityEditor(props: { blade: Blade; isIra: boolean; refresh: () => void }) {
+  const { blade, isIra, refresh } = props;
+  const name = bladeName(blade);
+  const chartKey = isIra ? `ira:${name}` : name;
+  const chart = AFFINITY_DATA.blades[chartKey] ?? AFFINITY_DATA.blades[name];
+
+  const findNodeStages = (nodeName: string) => {
+    const target = normalizeNodeName(nodeName);
+    const findIn = (rec: Record<string, Record<string, { effect: string; condition: string }>> | undefined) => {
+      if (!rec) return undefined;
+      if (rec[nodeName]) return rec[nodeName];
+      for (const [k, v] of Object.entries(rec)) {
+        if (normalizeNodeName(k) === target) return v;
+      }
+      return undefined;
+    };
+    return findIn(chart) ?? findIn(AFFINITY_DATA.nodes);
+  };
+
+  const nodeGroups: { ai: AchieveInfo; label: string; name: string }[] = [
+    ...blade.bArtsAchieve.map((ai, i) => ({
+      ai,
+      label: `异刃战技 ${i + 1}`,
+      name: SPECIAL_NAME_BY_ID.get(blade.specials[i]?.id) || `必杀技 ${i + 1}`,
+    })),
+    ...blade.bSkillsAchievement.map((ai, i) => ({
+      ai,
+      label: `战斗技能 ${i + 1}`,
+      name: SKILL_NAME_BY_ID.get(blade.battleSkills[i]?.id) || `战斗技能 ${i + 1}`,
+    })),
+    ...blade.fSkillsAchievement.map((ai, i) => ({
+      ai,
+      label: `场景技能 ${i + 1}`,
+      name: FIELD_SKILL_NAME_BY_ID.get(blade.fieldSkills[i]?.id) || `场景技能 ${i + 1}`,
+    })),
+    { ai: blade.keyAchievement, label: '关键牵绊', name: '阶段解锁' },
+  ];
+
+  const cellNum = (value: number, max: number, onChange: (v: number) => void) => (
+    <input
+      type="number"
+      min={0}
+      max={max}
+      value={value}
+      onChange={(e) => {
+        const n = Number(e.target.value);
+        if (Number.isFinite(n)) onChange(Math.max(0, Math.min(max, Math.trunc(n))));
+      }}
+    />
   );
+
+  const renderNode = (g: { ai: AchieveInfo; label: string; name: string }, idx: number) => {
+    const stages = findNodeStages(g.name);
+    return (
+      <Group key={idx} title={`${g.label}：${g.name}（节点 ID ${g.ai.id}）`}>
+        <div className="row">
+          <NumField label="节点 ID" value={g.ai.id} max={0xffff} onChange={(v) => ((g.ai.id = v), refresh())} />
+          <NumField label="倾向" value={g.ai.alignment} max={0xffff} onChange={(v) => ((g.ai.alignment = v), refresh())} />
+        </div>
+        <div className="table-wrap affinity-wrap">
+          <table className="data-table affinity-table">
+            <thead>
+              <tr>
+                <th>阶段</th>
+                <th>名称</th>
+                <th>描述（效果 / 获得条件）</th>
+                <th>进度</th>
+                <th>最大进度</th>
+                <th>任务 ID</th>
+                <th>统计 ID</th>
+                <th>任务类型</th>
+                <th>列</th>
+                <th>行</th>
+                <th>异刃 ID</th>
+                <th>成就 ID</th>
+                <th>倾向</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.ai.achieveQuests.map((q, i) => {
+                const stageNo = q.row || i + 1;
+                const stage = stages?.[String(stageNo)];
+                return (
+                  <tr key={i}>
+                    <td className="mono">{stageNo}</td>
+                    <td className="affinity-name">{g.name}</td>
+                    <td className="affinity-desc">
+                      {stage ? (
+                        <>
+                          <div>{stage.effect || '—'}</div>
+                          {stage.condition && <div className="muted">条件：{stage.condition}</div>}
+                        </>
+                      ) : (
+                        <span className="muted">
+                          {g.name === '阶段解锁' && stageNo === 1 ? '初始解锁' : '（暂无描述数据）'}
+                        </span>
+                      )}
+                    </td>
+                    <td>{cellNum(q.count, 0xffffffff, (v) => ((q.count = v), refresh()))}</td>
+                    <td>{cellNum(q.maxCount, 0xffffffff, (v) => ((q.maxCount = v), refresh()))}</td>
+                    <td>{cellNum(q.questID, 0xffff, (v) => ((q.questID = v), refresh()))}</td>
+                    <td>{cellNum(q.statsID, 0xffff, (v) => ((q.statsID = v), refresh()))}</td>
+                    <td>{cellNum(q.taskType, 0xffff, (v) => ((q.taskType = v), refresh()))}</td>
+                    <td>{cellNum(q.column, 0xffff, (v) => ((q.column = v), refresh()))}</td>
+                    <td>{cellNum(q.row, 0xffff, (v) => ((q.row = v), refresh()))}</td>
+                    <td>{cellNum(q.bladeID, 0xffff, (v) => ((q.bladeID = v), refresh()))}</td>
+                    <td>{cellNum(q.achievementID, 0xffff, (v) => ((q.achievementID = v), refresh()))}</td>
+                    <td>{cellNum(q.alignment, 0xffff, (v) => ((q.alignment = v), refresh()))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Group>
+    );
+  };
+
   return (
     <>
-      <div className="row">
-        {blade.bArtsAchieve.map((ai, i) => infoGroup(ai, `异刃战技 ${i + 1}`))}
-      </div>
-      <div className="row">
-        {blade.bSkillsAchievement.map((ai, i) => infoGroup(ai, `战斗技能 ${i + 1}`))}
-      </div>
-      <div className="row">
-        {blade.fSkillsAchievement.map((ai, i) => infoGroup(ai, `场景技能 ${i + 1}`))}
-      </div>
-      <div className="row">{infoGroup(blade.keyAchievement, '关键牵绊')}</div>
+      <Info>
+        当前异刃：{name}。已根据异刃牵绊圆环数据补充节点名称、效果描述与获得条件；原始 ID 字段仍可直接编辑。
+      </Info>
+      <div className="affinity-list">{nodeGroups.map(renderNode)}</div>
     </>
   );
 }

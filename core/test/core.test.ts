@@ -12,6 +12,7 @@ import {
   XC2Data,
   isXC2Save150,
   isXC2SaveIra,
+  AFFINITY_DATA,
 } from '../src/index';
 
 function describeSave(save: XC2Save): Uint8Array {
@@ -209,6 +210,8 @@ describe('data tables', () => {
     expect(rexArts.length).toBe(175);
     expect(rexArts.find((e) => e.id === 4)?.name).toContain('利剑强击');
     expect(rexArts.every((e) => e.driverId === 1)).toBe(true);
+    expect(AFFINITY_DATA.blades['焰']['火焰新星']['1'].effect).toContain('攻击野兽时');
+    expect(AFFINITY_DATA.blades['ira:光']['暮光击']['1'].effect).toBeTruthy();
     const loraArts = XC2Data.DriverArtEntries().filter((e) => e.driverId === 17);
     expect(loraArts.length).toBe(11);
     expect(loraArts.some((e) => e.name.includes('飞燕'))).toBe(true);

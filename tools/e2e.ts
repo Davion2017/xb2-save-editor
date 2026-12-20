@@ -244,6 +244,17 @@ try {
         await weaponFilter.selectOption({ label: '圣杯之剑' });
         const filteredArtRows = await page.locator('.content table.data-table tbody tr').count();
         check('driver arts weapon-type filter works', filteredArtRows === 7, `${filteredArtRows} rows for Aegis Sword`);
+        // Affinity chart should show node names and descriptions
+        await page.locator('nav.tabs > button.tab', { hasText: '异刃' }).first().click();
+        await page.locator('.content .subtabs .subtab', { hasText: /^牵绊圆环$/ }).first().click();
+        const affinityText = await page.locator('.content').innerText();
+        check(
+          'affinity chart shows node names and descriptions',
+          affinityText.includes('火焰新星') &&
+            affinityText.includes('攻击野兽时 伤害输出提升60%') &&
+            affinityText.includes('初始习得'),
+          affinityText.slice(0, 120),
+        );
       }
       const dlPromise = page.waitForEvent('download');
       await page.getByRole('button', { name: '存档另存为…' }).click();
