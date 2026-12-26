@@ -137,6 +137,12 @@ try {
   check('bulk add missing items fills the box', allChipRows === 60, `${allChipRows} rows after bulk add`);
   const noticeText = await page.locator('.tab-body .info').first().innerText();
   check('bulk add shows feedback notice', noticeText.includes('已批量添加 59 个缺失道具'), noticeText);
+  // Set all item quantities to a custom value, then restore the edited row for the later persistence check
+  await page.locator('input[title="统一数量"]').fill('500');
+  await page.getByRole('button', { name: '全部设为该数量' }).click();
+  const firstQtyAfterFill = await page.locator('.content table.data-table tbody tr').first().locator('td').nth(4).locator('input').inputValue();
+  check('custom quantity applies to all items in current tab', firstQtyAfterFill === '500', firstQtyAfterFill);
+  await page.locator('.content table.data-table tbody tr').first().locator('td').nth(4).locator('input').fill('42');
 
   // Blades tab
   await page.locator('nav.tabs > button.tab', { hasText: '异刃' }).first().click();

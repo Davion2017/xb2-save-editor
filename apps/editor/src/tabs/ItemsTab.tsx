@@ -98,6 +98,7 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
   const [addQty, setAddQty] = useState(1);
   const [showEmpty, setShowEmpty] = useState(false);
   const [bulkQty, setBulkQty] = useState(1);
+  const [fillQty, setFillQty] = useState(1023);
   const [notice, setNotice] = useState('');
 
   const layout = ItemBox.LAYOUT.find((l) => l.key === boxKey)!;
@@ -152,8 +153,12 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
     refresh();
   };
 
-  const maxAllQty = () => {
-    for (const it of items) if (!it.isEmptyItem()) it.qty = 1023;
+  const setAllQty = () => {
+    const qty = Math.max(0, Math.min(1023, Math.trunc(fillQty) || 0));
+    for (const it of items) {
+      if (it.isEmptyItem()) continue;
+      if (expectedType == null || it.type === expectedType || optionMap.has(it.id)) it.qty = qty;
+    }
     refresh();
   };
 
@@ -288,7 +293,21 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
               title="数量"
             />
             <button onClick={addNew}>添加道具</button>
-            <button onClick={maxAllQty}>全部拉满数量</button>
+            <label className="bulk-add">
+              <span>统一数量</span>
+              <input
+                type="number"
+                className="qty-input"
+                min={0}
+                max={1023}
+                value={fillQty}
+                title="统一数量"
+                onChange={(e) => setFillQty(Math.max(0, Math.min(1023, Number(e.target.value) || 0)))}
+              />
+            </label>
+            <button onClick={setAllQty} title="将当前类型所有道具的数量设置为统一数量（默认 1023）">
+              全部设为该数量
+            </button>
             <label className="bulk-add">
               <span>批量数量</span>
               <input
