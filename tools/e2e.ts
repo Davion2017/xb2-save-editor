@@ -130,6 +130,13 @@ try {
   const accRows = await page.locator('.content table.data-table tbody tr').count();
   check('item tabs only show current item type', accRows === 0, `${accRows} rows in accessories tab`);
   await page.locator('.content .subtabs .subtab', { hasText: /^核心晶片$/ }).first().click();
+  // Bulk-add all missing core chips with a custom quantity
+  await page.locator('input[title="批量数量"]').fill('7');
+  await page.getByRole('button', { name: '批量添加缺失道具' }).click();
+  const allChipRows = await page.locator('.content table.data-table tbody tr').count();
+  check('bulk add missing items fills the box', allChipRows === 60, `${allChipRows} rows after bulk add`);
+  const noticeText = await page.locator('.tab-body .info').first().innerText();
+  check('bulk add shows feedback notice', noticeText.includes('已批量添加 59 个缺失道具'), noticeText);
 
   // Blades tab
   await page.locator('nav.tabs > button.tab', { hasText: '异刃' }).first().click();

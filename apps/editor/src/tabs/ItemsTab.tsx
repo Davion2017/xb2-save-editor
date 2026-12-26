@@ -97,6 +97,8 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
   const [addId, setAddId] = useState(0);
   const [addQty, setAddQty] = useState(1);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [bulkQty, setBulkQty] = useState(1);
+  const [notice, setNotice] = useState('');
 
   const layout = ItemBox.LAYOUT.find((l) => l.key === boxKey)!;
   const items = box.getBox(boxKey);
@@ -134,6 +136,7 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
     setPage(0);
     setSearch('');
     setSortField(null);
+    setNotice('');
   };
 
   const sortBy = (field: ItemCmpField) => {
@@ -168,6 +171,51 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
     items[slot] = it;
     box.serials[layoutIndex(boxKey)] = it.serial;
     refresh();
+  };
+
+  const addMissing = () => {
+    const seen = new Set<number>();
+    const uniqueOptions = options.filter((o) => {
+      if (o.id === 0 || seen.has(o.id)) return false;
+      seen.add(o.id);
+      return true;
+    });
+    const present = new Set(
+      items
+        .filter((it) => {
+          if (it.isEmptyItem()) return false;
+          if (expectedType == null) return true;
+          return it.type === expectedType || optionMap.has(it.id);
+        })
+        .map((it) => it.id),
+    );
+    const missing = uniqueOptions.filter((o) => !present.has(o.id));
+    if (missing.length === 0) {
+      setNotice('当前类型道具已全部拥有，没有需要补充的道具。');
+      return;
+    }
+    const qty = Math.max(0, Math.min(1023, Math.trunc(bulkQty) || 0));
+    let nextSerial = Math.max(0, ...box.serials, ...items.filter((it) => !it.isEmptyItem()).map((it) => it.serial)) + 1;
+    let added = 0;
+    for (const opt of missing) {
+      const slot = items.findIndex((it) => it.isEmptyItem());
+      if (slot < 0) break;
+      const it = new Item();
+      it.id = opt.id;
+      it.type = expectedType ?? 1;
+      it.qty = qty;
+      it.serial = nextSerial & 0x3ffffff;
+      nextSerial++;
+      items[slot] = it;
+      box.serials[layoutIndex(boxKey)] = it.serial;
+      added++;
+    }
+    refresh();
+    setNotice(
+      added < missing.length
+        ? `空槽位不足，已添加 ${added} / ${missing.length} 个缺失道具（数量 ${qty}）。`
+        : `已批量添加 ${added} 个缺失道具（数量 ${qty}）。`,
+    );
   };
 
   const sortArrow = (f: ItemCmpField) => (sortField === f ? (sortDesc ? ' ▼' : ' ▲') : '');
@@ -241,7 +289,23 @@ export function ItemsTab(props: { box: ItemBox; refresh: () => void }) {
             />
             <button onClick={addNew}>添加道具</button>
             <button onClick={maxAllQty}>全部拉满数量</button>
+            <label className="bulk-add">
+              <span>批量数量</span>
+              <input
+                type="number"
+                className="qty-input"
+                min={0}
+                max={1023}
+                value={bulkQty}
+                title="批量数量"
+                onChange={(e) => setBulkQty(Math.max(0, Math.min(1023, Number(e.target.value) || 0)))}
+              />
+            </label>
+            <button onClick={addMissing} title="添加当前类型中尚未拥有的全部道具">
+              批量添加缺失道具
+            </button>
           </div>
+          {notice && <Info>{notice}</Info>}
           <Info>
             {boxLabel(layout.key, layout.label)}：当前类型道具 {usedCount} 个 / 共 {items.length} 个槽位
             {showEmpty ? '（已显示空槽位）' : '（仅显示当前类型道具，隐藏空槽位）'}。点击列标题排序；空槽位始终排在最后。
